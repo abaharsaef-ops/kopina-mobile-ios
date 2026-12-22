@@ -1,0 +1,44 @@
+workflows:
+  kopina-ios-unsigned:
+    name: KOPINA iOS - Unsigned Build
+    instance_type: mac_mini_m2
+    max_build_duration: 30
+
+    environment:
+      flutter: "3.50.0"
+      xcode: latest
+
+    scripts:
+      - name: Check Flutter and Xcode
+        script: |
+          flutter --version
+          xcodebuild -version
+
+      - name: Install dependencies
+        script: flutter pub get --enforce-lockfile
+
+      - name: Flutter Analyze
+        script: flutter analyze --no-pub
+
+      - name: Flutter Test
+        script: flutter test --no-pub
+
+      - name: Build iOS without code signing
+        script: |
+          flutter build ios --release --no-codesign --no-pub
+
+      - name: Verify iOS build
+        script: |
+          set -e
+          APP="build/ios/iphoneos/Runner.app"
+          test -d "$APP"
+          PLIST="$APP/Info.plist"
+          ID=$(/usr/libexec/PlistBuddy -c "Print :CFBundleIdentifier" "$PLIST")
+          test "$ID" = "id.kopina.mobile"
+          echo "Bundle ID: $ID"
+          mkdir -p build/ios-audit
+          ditto -c -k --keepParent "$APP" build/ios-audit/KOPINA-iOS-unsigned.zip
+          echo "KOPINA IOS BUILD PASSED"
+
+    artifacts:
+      - build/ios-audit/KOPINA-iOS-unsigned.zip
